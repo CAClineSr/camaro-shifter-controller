@@ -1,0 +1,12 @@
+# Enforce consistent LF line endings across Windows and Linux development hosts
+* text=auto eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.rs text eol=lf
+*.x text eol=lf
+*.dbc text eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.bin binary
+*.elf binary

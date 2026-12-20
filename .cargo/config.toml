@@ -1,0 +1,19 @@
+[alias]
+# Cross-OS firmware commands (STM32F103C8T6, Cortex-M3, no FPU).
+check-fw = "check -p shifter-firmware --target thumbv7m-none-eabi"
+build-fw = "build -p shifter-firmware --target thumbv7m-none-eabi"
+build-fw-release = "build -p shifter-firmware --target thumbv7m-none-eabi --release"
+clippy-fw = "clippy -p shifter-firmware --target thumbv7m-none-eabi"
+
+[target.thumbv7m-none-eabi]
+# Prefer the RustTooner MCP server (`flash_firmware_elf`, preserve_cal_flash = true).
+# Direct probe-rs is for intrusive low-level fault debugging only.
+runner = "probe-rs run --chip STM32F103C8 --preverify"
+rustflags = [
+    "-C", "link-arg=--nmagic",
+    "-C", "link-arg=-Tlink.x",
+    "-C", "link-arg=-Tdefmt.x",
+]
+
+[env]
+DEFMT_LOG = "info"

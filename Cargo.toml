@@ -1,0 +1,62 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/shifter-core",
+    "crates/shifter-firmware",
+]
+# `cargo test` on the host runs only the pure #![no_std] logic crate.
+# The firmware is built with the `check-fw` / `build-fw` aliases in `.cargo/config.toml`.
+default-members = ["crates/shifter-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["ProjectCar Engineering"]
+rust-version = "1.80"
+
+[workspace.dependencies]
+# Shared ecosystem (Cargo git deps only — never relative ../../ paths).
+ecu-core = { git = "https://github.com/CAClineSr/stm32-ecu-bsw.git", branch = "main", default-features = false }
+ecu-rtm-cm = { git = "https://github.com/CAClineSr/stm32-ecu-bsw.git", branch = "main" }
+ecu-bsp-f103 = { git = "https://github.com/CAClineSr/stm32-ecu-bsw.git", branch = "main" }
+can-defs = { git = "https://github.com/CAClineSr/camaro-can-defs.git", branch = "main" }
+
+# Local crates
+shifter-core = { path = "crates/shifter-core" }
+
+# Embedded traits & runtime
+embedded-hal-02 = { package = "embedded-hal", version = "0.2" }
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7"
+nb = "1.1"
+
+# STM32F103C8T6 (Blue Pill)
+stm32f1xx-hal = { version = "0.10", features = ["stm32f103", "medium", "rt"] }
+bxcan = "0.7"
+
+# RTIC v2
+rtic = { version = "2", features = ["thumbv7-backend"] }
+rtic-monotonics = { version = "2", features = ["cortex-m-systick"] }
+
+# Logging (defmt-RTT, viewed by RustTooner / probe-rs)
+defmt = "1"
+defmt-rtt = "1"
+
+[profile.dev]
+# Unoptimised Cortex-M3 builds overflow the 63 KiB application Flash; keep debug info.
+opt-level = "s"
+debug = 2
+codegen-units = 1
+incremental = false
+
+[profile.release]
+opt-level = "s"
+debug = 2
+lto = "fat"
+codegen-units = 1
+incremental = false
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = "s"

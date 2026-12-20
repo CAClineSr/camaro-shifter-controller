@@ -1,0 +1,3 @@
+[submodule "camaro-docs"]
+	path = camaro-docs
+	url = https://github.com/CAClineSr/camaro-docs.git

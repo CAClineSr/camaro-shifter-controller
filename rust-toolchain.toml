@@ -1,0 +1,7 @@
+[toolchain]
+# Pinned to the stable channel with the Cortex-M3 (no FPU) target so Windows & Linux hosts
+# build identically. Bump deliberately; do not mix channels across the ecosystem.
+channel = "stable"
+targets = ["thumbv7m-none-eabi"]
+components = ["rustfmt", "clippy"]
+profile = "minimal"

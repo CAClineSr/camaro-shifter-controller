@@ -1,0 +1,22 @@
+[package]
+name = "shifter-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Pure #![no_std], zero-HAL TR3160 shifter sensing logic: MLX90393 protocol driver (embedded-hal 0.2 traits), Page 63 calibration image, 3D gate classifier, and CAN frame assembly."
+
+[dependencies]
+ecu-core = { workspace = true }
+can-defs = { workspace = true }
+embedded-hal-02 = { workspace = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

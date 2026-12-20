@@ -1,0 +1,40 @@
+[package]
+name = "shifter-firmware"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "RTIC v2 firmware for the STM32F103C8T6 TR3160 shifter sensing node (MLX90393 on I2C1, bxCAN 500 kbps, XCP 0x702/0x703)."
+publish = false
+
+[[bin]]
+name = "shifter-firmware"
+test = false
+bench = false
+
+[dependencies]
+shifter-core = { workspace = true }
+can-defs = { workspace = true }
+ecu-core = { workspace = true }
+ecu-rtm-cm = { workspace = true }
+ecu-bsp-f103 = { workspace = true }
+
+cortex-m = { workspace = true }
+cortex-m-rt = { workspace = true }
+stm32f1xx-hal = { workspace = true }
+bxcan = { workspace = true }
+nb = { workspace = true }
+embedded-hal-02 = { workspace = true }
+
+rtic = { workspace = true }
+rtic-monotonics = { workspace = true }
+
+defmt = { workspace = true }
+defmt-rtt = { workspace = true }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "warn"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"
