@@ -4,6 +4,8 @@ check-fw = "check -p shifter-firmware --target thumbv7m-none-eabi"
 build-fw = "build -p shifter-firmware --target thumbv7m-none-eabi"
 build-fw-release = "build -p shifter-firmware --target thumbv7m-none-eabi --release"
 clippy-fw = "clippy -p shifter-firmware --target thumbv7m-none-eabi"
+test-host = "test --workspace --exclude shifter-firmware"
+sync-shared = "update -p can-defs -p ecu-core -p ecu-rtm-cm -p ecu-bsp-f103"
 
 [target.thumbv7m-none-eabi]
 # Prefer the RustTooner MCP server (`flash_firmware_elf`, preserve_cal_flash = true).

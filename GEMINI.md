@@ -47,9 +47,11 @@ Bare-metal Rust (`#![no_std]`, RTIC v2) satellite sensing ECU on an **STM32F103C
 
 ## Cross-OS Build & Verification Commands
 
-- **Host unit tests (`shifter-core`):** `cargo test --offline`
+- **Host unit tests (`shifter-core`):** `cargo test --offline` (or `cargo test-host --offline`)
 - **Firmware type-check:** `cargo check-fw --offline`
 - **Firmware build (debug / release):** `cargo build-fw --offline`, `cargo build-fw-release --offline`
+- **Sync shared BSW & CAN definitions (`stm32-ecu-bsw`, `camaro-can-defs`):**
+  - `cargo sync-shared` (updates only `can-defs` and `ecu-*` git SHAs in `Cargo.lock`; run `cargo test-host` and `cargo check-fw` immediately afterward to catch cross-ECU breaks early while keeping standard build aliases offline-safe)
 - **Clippy:** `cargo clippy --offline --tests -- -D warnings` and `cargo clippy --offline -p shifter-firmware --target thumbv7m-none-eabi -- -D warnings`
 - **Flashing & live tuning:** Use the **`RustTooner` MCP server** (`flash_firmware_elf` with `preserve_cal_flash: true`, `push_live_ram`, `watch_ram_vars`, `read_rtt_logs`).
 - **Workspace hygiene:** Never commit machine-specific absolute paths; maintain LF line endings (`.gitattributes`); keep `shifter-core` `#![forbid(unsafe_code)]` with zero HAL dependencies.
