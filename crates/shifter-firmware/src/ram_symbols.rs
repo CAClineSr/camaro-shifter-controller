@@ -14,8 +14,10 @@ use core::sync::atomic::{AtomicU32, Ordering};
 use ecu_rtm_cm::RtmLiveSnapshot;
 use shifter_core::{ShifterCal, ShifterLiveRam};
 
-/// Number of RTM-instrumented tasks (`sense_100hz`, `can_rx`, `cal_commit`).
-pub const RTM_TASKS: usize = 3;
+pub use shifter_core::RTM_TASKS;
+
+// Zero-Flash `.rust_tooner (INFO)` manifest section emitted by `ecu-tooner-gen` in `build.rs`.
+include!(concat!(env!("OUT_DIR"), "/tooner_section.rs"));
 
 /// `"CMIT"` — request a standstill Page 63 commit of the active calibration.
 pub const CAL_COMMIT_MAGIC: u32 = 0x5449_4D43;

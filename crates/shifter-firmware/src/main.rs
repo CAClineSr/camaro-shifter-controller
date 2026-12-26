@@ -41,11 +41,6 @@ const RAW_FIELD_ID: StandardId = std_id(ID_SHIFTER_RAW_FIELD);
 const XCP_CRO_ID: StandardId = std_id(ID_SHIFTER_XCP_CRO);
 const XCP_DTO_ID: StandardId = std_id(ID_SHIFTER_XCP_DTO);
 
-/// RTM task indices.
-const TASK_SENSE: usize = 0;
-const TASK_CAN_RX: usize = 1;
-const TASK_CAL_COMMIT: usize = 2;
-
 /// IWDG timeout; the TIM4 supervisor feeds it every 100 ms while healthy.
 const IWDG_TIMEOUT_MS: u32 = 300;
 
@@ -63,7 +58,6 @@ mod app {
         F103FlashError, F103RtmSupervisor, BTR_500K_AT_36MHZ, CAL_FLASH_PAGE63_ADDR, SYSCLK_HZ,
     };
     use ecu_core::can::CanChannelHealth;
-    use ecu_core::rtm::RtmTaskSpec;
     use ecu_core::xcp::XcpCalibrationSlave;
     use ecu_rtm_cm::cal_ram::load_calibration_from_flash;
     use ecu_rtm_cm::{idle_wfi_measure_us, DeadlineAction, PeriodicDeadline, RtmRegistry};
@@ -72,8 +66,8 @@ mod app {
     use shifter_core::shifter_node::ShifterGear;
     use shifter_core::{
         FramePublisher, GearClassifier, Mlx90393, MlxFault, MlxSample, NodeHealth, ShifterCal,
-        ShifterLiveRam, MLX90393_DEFAULT_ADDR, SENSE_PERIOD_MS, SENSOR_REINIT_AFTER_FAILURES,
-        SHIFTER_CAL_SIZE,
+        ShifterLiveRam, MLX90393_DEFAULT_ADDR, RTM_SPECS, SENSE_PERIOD_MS,
+        SENSOR_REINIT_AFTER_FAILURES, SHIFTER_CAL_SIZE, TASK_CAL_COMMIT, TASK_CAN_RX, TASK_SENSE,
     };
     use stm32f1xx_hal::{
         can::Can,
@@ -89,18 +83,6 @@ mod app {
     type I2cBus = BlockingI2c<I2C1, (PB6<Alternate<OpenDrain>>, PB7<Alternate<OpenDrain>>)>;
     type Sensor = Mlx90393<I2cBus>;
     type Xcp = XcpCalibrationSlave<ShifterCal, SHIFTER_CAL_SIZE>;
-
-    const RTM_SPECS: [RtmTaskSpec; RTM_TASKS] = [
-        RtmTaskSpec {
-            name: "sense_100hz",
-            budget_us: 2_000,
-            expected_100ms_bounds: Some((8, 12)),
-            fault_debounce_windows: 2,
-            hard_stall_windows: 3,
-        },
-        RtmTaskSpec::unsupervised("can_rx", 300),
-        RtmTaskSpec::unsupervised("cal_commit", 80_000),
-    ];
 
     static REGISTRY: RtmRegistry<RTM_TASKS> = RtmRegistry::new(RTM_SPECS);
     static EMERGENCY_SAFE: AtomicBool = AtomicBool::new(false);
@@ -151,12 +133,23 @@ mod app {
     }
 
     #[init]
-    fn init(cx: init::Context) -> (Shared, Local) {
+    fn init(mut cx: init::Context) -> (Shared, Local) {
         let mut dp = cx.device;
+
+        // `stm32f1xx_hal::i2c::BlockingI2c` measures its microsecond timeouts via `DWT::cycle_count()`;
+        // enable `DCB` trace + `DWT` cycle counter so an unpulled/shorted I²C bus times out cleanly
+        // instead of stalling `sense_100hz` into an IWDG reset.
+        cx.core.DCB.enable_trace();
+        cx.core.DWT.enable_cycle_counter();
 
         // Boot diagnostics before clocks are touched.
         let (reset_reason, rsr_raw) = capture_reset_reason(&mut dp.RCC);
         configure_dbgmcu_freeze(&mut dp.DBGMCU);
+        // Keep FCLK/HCLK clocked during `idle` WFI so non-intrusive SWD AHB-AP reads
+        // (`probe-rs` / `RustTooner` live RAM & RTT) never drop with `SwdDpWait`.
+        dp.DBGMCU
+            .cr
+            .modify(|_, w| w.dbg_sleep().set_bit().dbg_stop().set_bit().dbg_standby().set_bit());
         REGISTRY.paint_stack_at_init();
         REGISTRY.record_boot_reset(reset_reason, rsr_raw);
 
@@ -255,14 +248,19 @@ mod app {
 
     #[idle]
     fn idle(_cx: idle::Context) -> ! {
+        // STM32F103C8T6 Blue Pill has no low-power sleep modes that preserve the SysTick timer,
+        // so the idle task is effectively a busy loop. when we switch to the GB01, we can re-enable the WFI-based idle loop to measure CPU headroom. 
+        // loop {
+        //     // SAFETY:
+        //     // 1. Soundness: called from `#[idle]` holding no RTIC locks / critical sections.
+        //     // 2. Necessity: PRIMASK + WFI isolates pure sleep time for CPU-load measurement.
+        //     // 3. Concurrency: idle owns no shared resources; pending IRQs run right after WFI.
+        //     // 4. Fail-safe: interrupts are unconditionally re-enabled after wake-up.
+        //     let slept_us = unsafe { idle_wfi_measure_us(now_us) };
+        //     REGISTRY.record_idle_us(slept_us);
+        // }
         loop {
-            // SAFETY:
-            // 1. Soundness: called from `#[idle]` holding no RTIC locks / critical sections.
-            // 2. Necessity: PRIMASK + WFI isolates pure sleep time for CPU-load measurement.
-            // 3. Concurrency: idle owns no shared resources; pending IRQs run right after WFI.
-            // 4. Fail-safe: interrupts are unconditionally re-enabled after wake-up.
-            let slept_us = unsafe { idle_wfi_measure_us(now_us) };
-            REGISTRY.record_idle_us(slept_us);
+            cortex_m::asm::nop();
         }
     }
 
@@ -368,8 +366,16 @@ mod app {
                 SensorPhase::NeedsReset => {
                     let _ = sensor.exit_mode();
                     match sensor.reset() {
-                        Ok(_) => phase = SensorPhase::NeedsConfig,
-                        Err(_) => live.i2c_errors = live.i2c_errors.saturating_add(1),
+                        Ok(_) => {
+                            defmt::info!("MLX90393 ACK at addr={=u8:#04x}", sensor.address());
+                            phase = SensorPhase::NeedsConfig;
+                        }
+                        Err(_) => {
+                            live.i2c_errors = live.i2c_errors.saturating_add(1);
+                            sensor.set_address(shifter_core::mlx90393::next_mlx90393_addr(
+                                sensor.address(),
+                            ));
+                        }
                     }
                     live.sensor_reinits = live.sensor_reinits.wrapping_add(1);
                     SensorReading::Resetting
@@ -384,6 +390,9 @@ mod app {
                         Err(e) => {
                             defmt::warn!("MLX90393 configure failed: {}", fault_code(e.fault()));
                             live.i2c_errors = live.i2c_errors.saturating_add(1);
+                            sensor.set_address(shifter_core::mlx90393::next_mlx90393_addr(
+                                sensor.address(),
+                            ));
                             phase = SensorPhase::NeedsReset;
                         }
                     }

@@ -22,6 +22,21 @@ use embedded_hal_02::blocking::i2c::{Write, WriteRead};
 /// Default 7-bit I²C address with `A1 = A0 = 0` (`0x0C`).
 pub const MLX90393_DEFAULT_ADDR: u8 = 0x0C;
 
+/// Lowest factory 7-bit I²C address (`MLX90393-...-011`, `A1=A0=0`).
+pub const MLX90393_MIN_ADDR: u8 = 0x0C;
+/// Highest factory 7-bit I²C address (`MLX90393-...-014`, `A1=A0=1`).
+pub const MLX90393_MAX_ADDR: u8 = 0x1B;
+
+/// Advances through all 16 factory MLX90393 7-bit I²C addresses (`0x0C..=0x1B`).
+#[inline]
+pub const fn next_mlx90393_addr(addr: u8) -> u8 {
+    if addr >= MLX90393_MIN_ADDR && addr < MLX90393_MAX_ADDR {
+        addr + 1
+    } else {
+        MLX90393_MIN_ADDR
+    }
+}
+
 /// `zyxt` selection nibble: all three axes + temperature.
 pub const AXES_TXYZ: u8 = 0x0F;
 
@@ -356,6 +371,11 @@ where
         self.addr
     }
 
+    #[inline]
+    pub fn set_address(&mut self, addr: u8) {
+        self.addr = addr;
+    }
+
     fn command(&mut self, cmd: u8) -> Result<MlxStatus, MlxError<E>> {
         let mut st = [0u8; 1];
         self.i2c.write_read(self.addr, &[cmd], &mut st).map_err(MlxError::I2c)?;
@@ -606,5 +626,13 @@ mod tests {
         let mut dev = Mlx90393::new(i2c, MLX90393_DEFAULT_ADDR);
         assert_eq!(dev.start_single().unwrap_err().fault(), MlxFault::Bus);
         assert_eq!(dev.configure(&Mlx90393Config { osr: 0, dig_filt: 0, ..Mlx90393Config::DEFAULT }).unwrap_err().fault(), MlxFault::InvalidConfig);
+    }
+
+    #[test]
+    fn address_scanner_wraps_factory_range() {
+        assert_eq!(next_mlx90393_addr(0x0C), 0x0D);
+        assert_eq!(next_mlx90393_addr(0x1A), 0x1B);
+        assert_eq!(next_mlx90393_addr(0x1B), 0x0C);
+        assert_eq!(next_mlx90393_addr(0x00), 0x0C);
     }
 }

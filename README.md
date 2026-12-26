@@ -26,6 +26,8 @@ camaro-shifter-controller/
 - **bxCAN (CAN1 @ 500 kbps):** `PA11` = `CAN_RX`, `PA12` = `CAN_TX`.
 - **Status LED:** `PC13` active-LOW (1 Hz = healthy, 5 Hz = `Fault`, solid = `panic`/`HardFault`).
 
+For complete pin-to-pin wiring tables, breakout variants (`CJMCU-90393` / Adafruit / SparkFun & `TCAN334GDR` SOIC-8), `12 V -> 3.3 V` buck power rules, and bench bring-up checks, see [`docs/HARDWARE_WIRING.md`](docs/HARDWARE_WIRING.md).
+
 ## CAN Messages (`500 kbps`, Standard 11-bit IDs, Little-Endian)
 
 | ID | Cadence | Message | Summary |

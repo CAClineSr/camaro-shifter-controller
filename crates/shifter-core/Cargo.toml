@@ -12,6 +12,9 @@ ecu-core = { workspace = true }
 can-defs = { workspace = true }
 embedded-hal-02 = { workspace = true }
 
+[dev-dependencies]
+ecu-tooner-gen = { workspace = true }
+
 [lints.rust]
 unsafe_code = "forbid"
 

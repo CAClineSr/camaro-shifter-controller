@@ -33,6 +33,10 @@ rtic-monotonics = { workspace = true }
 defmt = { workspace = true }
 defmt-rtt = { workspace = true }
 
+[build-dependencies]
+ecu-tooner-gen = { workspace = true }
+shifter-core = { workspace = true }
+
 [lints.clippy]
 unwrap_used = "deny"
 expect_used = "warn"

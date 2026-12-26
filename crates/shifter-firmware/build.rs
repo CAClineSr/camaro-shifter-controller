@@ -1,7 +1,8 @@
 //! Copies `memory.x` (63K FLASH + 1K CAL_FLASH @ 0x0800_FC00 + 20K RAM) into `OUT_DIR`
-//! so `cortex-m-rt`'s `link.x` picks it up for the thumbv7m-none-eabi build.
+//! so `cortex-m-rt`'s `link.x` picks it up for the thumbv7m-none-eabi build, and emits
+//! `rust_tooner.json` + `.rust_tooner (INFO)` ELF metadata from `shifter_core::TOONER_ECU_SPEC`.
 
-#![allow(clippy::expect_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::{env, fs, path::PathBuf};
 
@@ -12,5 +13,5 @@ fn main() {
     fs::copy(manifest_dir.join("memory.x"), out.join("memory.x")).expect("copy memory.x");
     println!("cargo:rustc-link-search={}", out.display());
     println!("cargo:rerun-if-changed=memory.x");
-    println!("cargo:rerun-if-changed=build.rs");
+    ecu_tooner_gen::emit_from_build_rs(&shifter_core::TOONER_ECU_SPEC).unwrap();
 }

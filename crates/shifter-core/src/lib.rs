@@ -12,12 +12,14 @@ pub mod cal;
 pub mod classifier;
 pub mod mlx90393;
 pub mod node;
+pub mod tooner;
 pub use can_defs::shifter_node;
 
 pub use cal::{GateCal, ShifterCal, SHIFTER_CAL_SIZE};
 pub use classifier::{GearClassifier, GearDecision, SensorReading};
 pub use mlx90393::{Mlx90393, Mlx90393Config, MlxError, MlxFault, MlxSample, MLX90393_DEFAULT_ADDR};
 pub use node::{FramePublisher, NodeHealth, ShifterLiveRam};
+pub use tooner::{RTM_SPECS, RTM_TASKS, TASK_CAL_COMMIT, TASK_CAN_RX, TASK_SENSE, TOONER_ECU_SPEC};
 
 /// Classifier / publish cadence.
 pub const SENSE_PERIOD_MS: u32 = crate::shifter_node::SHIFTER_TX_PERIOD_MS;

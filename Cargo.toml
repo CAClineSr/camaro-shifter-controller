@@ -20,6 +20,7 @@ rust-version = "1.80"
 ecu-core = { git = "https://github.com/CAClineSr/stm32-ecu-bsw.git", branch = "main", default-features = false }
 ecu-rtm-cm = { git = "https://github.com/CAClineSr/stm32-ecu-bsw.git", branch = "main" }
 ecu-bsp-f103 = { git = "https://github.com/CAClineSr/stm32-ecu-bsw.git", branch = "main" }
+ecu-tooner-gen = { git = "https://github.com/CAClineSr/stm32-ecu-bsw.git", branch = "main" }
 can-defs = { git = "https://github.com/CAClineSr/camaro-can-defs.git", branch = "main" }
 
 # Local crates

@@ -134,12 +134,83 @@ impl ShifterCal {
         self.gates.get(idx)
     }
 
+    /// Default image serialized to little-endian bytes with a compile-time IEEE CRC-32.
+    pub const DEFAULT_WITH_CRC_BYTES: [u8; SHIFTER_CAL_SIZE] = Self::default_bytes_with_crc();
+
+    /// Encodes [`Self::DEFAULT`] with its trailing IEEE CRC-32 at compile time.
+    const fn default_bytes_with_crc() -> [u8; SHIFTER_CAL_SIZE] {
+        let d = Self::DEFAULT;
+        let [m0, m1, m2, m3] = d.magic.to_le_bytes();
+        let [v0, v1] = d.schema_version.to_le_bytes();
+        let [s0, s1] = d.block_size.to_le_bytes();
+        let [h0, h1] = d.hysteresis_lsb.to_le_bytes();
+        let [r0, r1] = d.reserved0.to_le_bytes();
+        let [fmin0, fmin1] = d.field_mag_min_lsb.to_le_bytes();
+        let [fmax0, fmax1] = d.field_mag_max_lsb.to_le_bytes();
+        let hdr_and_gates: [u8; OFF_CRC] = [
+            m0, m1, m2, m3,
+            v0, v1,
+            s0, s1,
+            d.gain_sel, d.resolution, d.osr, d.dig_filt,
+            d.hallconf, d.osr2, d.debounce_samples, d.stale_limit_samples,
+            h0, h1,
+            r0, r1,
+            fmin0, fmin1,
+            fmax0, fmax1,
+            // 8 * GateCal::DISABLED (64 zero bytes)
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        let [c0, c1, c2, c3] = crc32_ieee_const(&hdr_and_gates).to_le_bytes();
+        [
+            m0, m1, m2, m3,
+            v0, v1,
+            s0, s1,
+            d.gain_sel, d.resolution, d.osr, d.dig_filt,
+            d.hallconf, d.osr2, d.debounce_samples, d.stale_limit_samples,
+            h0, h1,
+            r0, r1,
+            fmin0, fmin1,
+            fmax0, fmax1,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            c0, c1, c2, c3,
+        ]
+    }
+
     /// Default image with a freshly stamped CRC.
     pub fn default_with_crc() -> Self {
         let mut c = Self::DEFAULT;
         c.refresh_crc();
         c
     }
+}
+
+const fn crc32_ieee_const(mut data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    while let Some((&byte, rest)) = data.split_first() {
+        crc ^= byte as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            let mask = if (crc & 1) != 0 { 0xEDB8_8320 } else { 0 };
+            crc = (crc >> 1) ^ mask;
+            bit += 1;
+        }
+        data = rest;
+    }
+    !crc
 }
 
 impl Default for ShifterCal {
@@ -402,5 +473,10 @@ pub(crate) mod tests {
             f(&mut c);
             assert_eq!(c.validate_bounds(), Err(CalError::OutOfRange));
         }
+    }
+
+    #[test]
+    fn default_bytes_const_matches_runtime_crc() {
+        assert_eq!(ShifterCal::DEFAULT_WITH_CRC_BYTES, ShifterCal::default_with_crc().to_bytes());
     }
 }
